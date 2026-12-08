@@ -1,10 +1,11 @@
-import { computed } from '@angular/core';
+import { computed, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 
 import { AuthState } from '../models/auth-state.model';
 import { AuthUser, UserRole } from '../models/auth-user.model';
+import { TokenStorageService } from './token-storage.service';
 
-const initialState: AuthState = {
+const emptyState: AuthState = {
   user: null,
   accessToken: null,
   refreshToken: null,
@@ -13,7 +14,19 @@ const initialState: AuthState = {
 
 export const AuthStore = signalStore(
   { providedIn: 'root' },
-  withState(initialState),
+
+  // stan startowy odczytany z localStorage (na SSR dostaniemy same null-e)
+  withState((): AuthState => {
+    const storage = inject(TokenStorageService);
+    const { user, accessToken, refreshToken } = storage.read();
+
+    return {
+      user,
+      accessToken,
+      refreshToken,
+      status: user && accessToken ? 'authenticated' : 'idle'
+    };
+  }),
 
   withComputed(({ user, accessToken }) => ({
     isAuthenticated: computed(() => !!user() && !!accessToken()),
@@ -21,40 +34,36 @@ export const AuthStore = signalStore(
     role: computed(() => user()?.role ?? null)
   })),
 
-  withMethods(store => ({
-    startAuthenticating() {
-      patchState(store, { status: 'authenticating' });
-    },
+  withMethods(store => {
+    const storage = inject(TokenStorageService);
 
-    setSession(user: AuthUser, accessToken: string, refreshToken: string) {
-      patchState(store, { user, accessToken, refreshToken, status: 'authenticated' });
-    },
+    return {
+      startAuthenticating() {
+        patchState(store, { status: 'authenticating' });
+      },
 
-    // clearSession() {
-    //   store.user.set(null);
-    //   store.accessToken.set(null);
-    //   store.refreshToken.set(null);
-    //   store.status.set('idle');
-    // },
-    clearSession() {
-      patchState(store, {
-        user: null,
-        accessToken: null,
-        refreshToken: null,
-        status: 'idle',
-      });
-    },
+      setSession(user: AuthUser, accessToken: string, refreshToken: string) {
+        storage.saveSession(accessToken, refreshToken, user);
+        patchState(store, { user, accessToken, refreshToken, status: 'authenticated' });
+      },
 
-    hasPermission(permission: string): boolean {
-      return store.permissions().includes(permission);
-    },
+      clearSession() {
+        storage.clear();
+        patchState(store, emptyState);
+      },
 
-    hasRole(role: UserRole): boolean {
-      return store.role() === role;
-    },
+      hasPermission(permission: string): boolean {
+        return store.permissions().includes(permission);
+      },
 
-    setTokens(accessToken: string, refreshToken: string) {
-      patchState(store, { accessToken, refreshToken });
-    },
-  }))
+      hasRole(role: UserRole): boolean {
+        return store.role() === role;
+      },
+
+      setTokens(accessToken: string, refreshToken: string) {
+        storage.saveTokens(accessToken, refreshToken);
+        patchState(store, { accessToken, refreshToken });
+      }
+    };
+  })
 );

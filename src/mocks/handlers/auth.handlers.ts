@@ -36,6 +36,24 @@ export const authHandlers = [
     });
   }),
 
+  http.post('/api/auth/refreshToken', async ({ request }) => {
+    await delay();
+
+    const body = (await request.json()) as { refreshToken?: string };
+
+    if (!body?.refreshToken) {
+      return HttpResponse.json(
+        { message: 'Invalid refresh token' },
+        { status: 401 }
+      );
+    }
+
+    return HttpResponse.json({
+      accessToken: 'mock-access-token-refreshed',
+      refreshToken: body.refreshToken
+    });
+  }),
+
   http.post('/api/auth/logout', async () => {
     await delay();
 

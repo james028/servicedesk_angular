@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { catchError, tap, throwError } from 'rxjs'
+import { catchError, of, tap, throwError } from 'rxjs'
 
 import { AuthApiService } from './auth-api.service';
 import { AuthStore } from './auth.store';
@@ -42,6 +42,8 @@ export class AuthFacade {
 
   logout() {
     return this.api.logout().pipe(
+      // nawet jeśli backend padnie, sesja lokalna ma zniknąć
+      catchError(() => of(void 0)),
       tap(() => this.store.clearSession())
     );
   }
