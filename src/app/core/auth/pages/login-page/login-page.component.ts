@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import { AuthFacade } from '../../services/auth.facade';
 
@@ -17,28 +18,33 @@ export class LoginPageComponent {
   private formBuilder = inject(FormBuilder);
   form = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
   });
   private authFacade = inject(AuthFacade);
   private router = inject(Router);
 
   submit() {
-    // if (this.form.invalid || this.submitting) {
-    //   return;
-    // }
+    if (this.submitting) {
+      return;
+    }
 
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.errorMessage = '';
     this.submitting = true;
 
-    console.log(this.form.getRawValue());
-
-    this.authFacade.login(this.form.getRawValue()).subscribe({
-      next: () => {
-        this.router.navigate(['/tickets']);
-      },
-      error: () => {
-        this.submitting = false;
-        this.errorMessage = 'Invalid credentials';
-      },
-    });
+    this.authFacade
+      .login(this.form.getRawValue())
+      .pipe(finalize(() => (this.submitting = false)))
+      .subscribe({
+        next: () => {
+          this.router.navigate(['/tickets']);
+        },
+        error: () => {
+          this.errorMessage = 'Invalid credentials';
+        },
+      });
   }
 }

@@ -1,1 +1,25 @@
 <app-page-header title="Tickets" subtitle="Lista zgłoszeń" />
+
+<input type="search" placeholder="Szukaj..." (input)="onSearch($event)" />
+
+@if (vm$ | async; as vm) {
+  @switch (vm.status) {
+    @case ('loading') { <p>Ładowanie...</p> }
+    @case ('error') { <p>{{ vm.error }}</p> }
+    @default {
+      <p>Wyniki: {{ vm.totalCount }}</p>
+      <ul>
+        @for (t of vm.tickets; track t.id) {
+          <li>
+            <strong>{{ t.title }}</strong> · {{ t.status }} · {{ t.priority }} · {{ t.category }}
+            <p>{{ t.description }}</p>
+            <p>Zgłaszający: {{ t.reporter.fullName }}</p>
+            <p>Przypisano: {{ t.assignee?.fullName ?? 'Nieprzypisany' }}</p>
+            <p>Utworzono: {{ t.createdAt | date: 'short' }}</p>
+            <p>Termin: {{ t.dueAt ? (t.dueAt | date: 'short') : 'Brak terminu' }}</p>
+          </li>
+        }
+      </ul>
+    }
+  }
+}

@@ -2,7 +2,6 @@ import { AuthUser } from './auth-user.model';
 
 export interface LoginRequestDto {
   email: string;
-  password: string;
 }
 
 export interface AuthResponseDto {
